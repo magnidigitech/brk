@@ -57,8 +57,19 @@ export default function PWARegistration() {
     }
     window.addEventListener('appinstalled', handleAppInstalled)
 
-    // Register Service Worker
+    // Register Service Worker (skip on localhost so dev never serves stale cached SSR HTML)
     if ('serviceWorker' in navigator) {
+      const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+      if (isLocal) {
+        navigator.serviceWorker.getRegistrations().then((regs) => {
+          regs.forEach((r) => r.unregister())
+        })
+        if ('caches' in window) {
+          caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)))
+        }
+        return () => window.removeEventListener('appinstalled', handleAppInstalled)
+      }
+
       // Set initial installed version if not set
       const installed = getSafeLocalStorage('pwa-installed-version')
       if (!installed) {
@@ -67,7 +78,7 @@ export default function PWARegistration() {
 
       const handleLoad = () => {
         navigator.serviceWorker
-          .register('/OneSignalSDKWorker.js')
+          .register('/sw.js')
           .then((reg) => {
             console.log('Service Worker registered successfully with scope:', reg.scope)
             

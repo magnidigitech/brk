@@ -108,11 +108,23 @@ interface ActiveContent {
   images?: any[]
 }
 
+interface SpeechItem {
+  _id: string
+  slug?: { current: string }
+  title: any
+  date: string
+  sessionInfo?: string
+  speechUrl: string
+  duration?: string
+  topic?: string
+}
+
 interface HomeDashboardProps {
   dailyUpdates: DailyUpdateItem[]
   updates: UpdateItem[]
   news: NewsItem[]
   gallery: GalleryItem[]
+  speeches?: SpeechItem[]
   settings: {
     candidateName: any
     roleBadge?: any
@@ -260,7 +272,60 @@ function getYouTubeEmbedUrl(url?: string): string | null {
   return `https://www.youtube.com/embed/${videoId}?autoplay=0&rel=0`
 }
 
-export default function HomeDashboard({ dailyUpdates, updates, news, gallery, settings }: HomeDashboardProps) {
+function getYouTubeVideoId(url: string): string | null {
+  if (!url) return null
+  try {
+    const parsed = new URL(url)
+    if (parsed.hostname.includes('youtu.be')) {
+      const id = parsed.pathname.replace(/^\//, '').split('/')[0]
+      if (id && id.length === 11) return id
+    }
+    const v = parsed.searchParams.get('v')
+    if (v && v.length === 11) return v
+  } catch {
+    // fallback
+  }
+  const m = url.match(/^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|live\/|shorts\/)([^#\&\?]*).*/)
+  return m && m[2].length === 11 ? m[2] : null
+}
+
+export default function HomeDashboard({ dailyUpdates, updates, news, gallery, speeches = [], settings }: HomeDashboardProps) {
+  const [speechIndex, setSpeechIndex] = useState(0)
+  const [isSpeechPaused, setIsSpeechPaused] = useState(false)
+  const [playingSpeechId, setPlayingSpeechId] = useState<string | null>(null)
+  const speechStripRef = useRef<HTMLDivElement | null>(null)
+
+  // Preload all speech thumbnails so carousel transitions are instant
+  useEffect(() => {
+    if (typeof window === 'undefined' || speeches.length === 0) return
+    speeches.forEach((sp) => {
+      const ytId = getYouTubeVideoId(sp.speechUrl)
+      if (ytId) {
+        const img = new window.Image()
+        img.src = `https://img.youtube.com/vi/${ytId}/maxresdefault.jpg`
+      }
+    })
+  }, [speeches])
+
+  // Auto-advance parliamentary speeches carousel when not hovered or playing
+  useEffect(() => {
+    if (speeches.length <= 1 || isSpeechPaused || playingSpeechId) return
+    const timer = setInterval(() => {
+      setSpeechIndex((i) => (i + 1) % speeches.length)
+    }, 6000)
+    return () => clearInterval(timer)
+  }, [speeches.length, isSpeechPaused, playingSpeechId])
+
+  // Keep active speech tab visible horizontally without scrolling the page
+  useEffect(() => {
+    const strip = speechStripRef.current
+    if (!strip) return
+    const activeBtn = strip.children[speechIndex % Math.max(1, speeches.length)] as HTMLElement | undefined
+    if (activeBtn) {
+      const targetLeft = activeBtn.offsetLeft - strip.clientWidth / 2 + activeBtn.clientWidth / 2
+      strip.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' })
+    }
+  }, [speechIndex, speeches.length])
   const [activeMedia, setActiveMedia] = useState<ActiveMedia | null>(null)
   const [lightboxZoom, setLightboxZoom] = useState(1)
   const [lightboxIndex, setLightboxIndex] = useState(0)
@@ -797,39 +862,162 @@ ${siteUrl}
             </div>
           </motion.div>
 
-          {/* 3. Featured Video Bento Card */}
-          {settings.showIntroVideo && settings.introVideoUrl && (
-            <motion.div
-              variants={itemVariants}
-              className="md:col-span-3 rounded-3xl bg-white border border-slate-200 p-4 sm:p-8 shadow-md hover:border-saffron-300 transition-all duration-300 relative overflow-hidden group"
-            >
-              <div className="flex items-center justify-between mb-5 pb-3 border-b border-slate-100">
-                <div className="flex items-center space-x-2.5 text-navy-900 font-extrabold text-xs uppercase tracking-widest">
-                  <Video className="w-4 h-4 text-saffron-600 animate-pulse" />
-                  <span>{introVideoTitle}</span>
-                </div>
-                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Featured Media</span>
-              </div>
-              {getYouTubeEmbedUrl(settings.introVideoUrl) ? (
-                <div className="max-w-4xl mx-auto">
-                  <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg bg-slate-900 border border-slate-200">
-                    <iframe
-                      src={getYouTubeEmbedUrl(settings.introVideoUrl)!}
-                      title={introVideoTitle}
-                      className="absolute top-0 left-0 w-full h-full border-0 rounded-2xl"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                    />
+          {/* 3. Featured Video / Parliamentary Speeches Carousel Bento Card */}
+          {(speeches.length > 0 || (settings.showIntroVideo && settings.introVideoUrl)) && (() => {
+            const activeSpeech = speeches.length > 0 ? speeches[speechIndex % speeches.length] : null
+            const activeVideoUrl = activeSpeech?.speechUrl || settings.introVideoUrl || ''
+            const activeYtId = getYouTubeVideoId(activeVideoUrl)
+            const activeEmbedUrl = getYouTubeEmbedUrl(activeVideoUrl)
+            const activeTitle = activeSpeech ? tContent(activeSpeech.title) : introVideoTitle
+            const isPlayingActive = activeSpeech ? playingSpeechId === activeSpeech._id : false
+
+            return (
+              <motion.div
+                variants={itemVariants}
+                onMouseEnter={() => setIsSpeechPaused(true)}
+                onMouseLeave={() => setIsSpeechPaused(false)}
+                className="md:col-span-3 rounded-3xl bg-white border border-slate-200 p-4 sm:p-8 shadow-md hover:border-saffron-300 transition-all duration-300 relative overflow-hidden group"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b border-slate-100">
+                  <div className="flex items-center space-x-2.5 text-navy-900 font-extrabold text-xs uppercase tracking-widest">
+                    <Video className="w-4 h-4 text-saffron-600 animate-pulse" />
+                    <span>{speeches.length > 0 ? 'Parliamentary Speeches' : introVideoTitle}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {speeches.length > 1 && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => { setPlayingSpeechId(null); setSpeechIndex((i) => (i - 1 + speeches.length) % speeches.length) }}
+                          aria-label="Previous speech"
+                          className="w-7 h-7 rounded-full bg-slate-100 hover:bg-saffron-100 text-navy-900 flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <span className="text-[11px] font-bold text-slate-500 min-w-[42px] text-center">
+                          {(speechIndex % speeches.length) + 1} / {speeches.length}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => { setPlayingSpeechId(null); setSpeechIndex((i) => (i + 1) % speeches.length) }}
+                          aria-label="Next speech"
+                          className="w-7 h-7 rounded-full bg-slate-100 hover:bg-saffron-100 text-navy-900 flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                    <Link
+                      href="/parliamentary-speeches"
+                      className="text-[10px] text-saffron-600 hover:text-saffron-700 font-bold uppercase tracking-wider flex items-center gap-1"
+                    >
+                      <span>View All</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </Link>
                   </div>
                 </div>
-              ) : (
-                <div className="max-w-4xl mx-auto w-full aspect-video rounded-2xl flex flex-col items-center justify-center bg-slate-100 border border-dashed border-slate-200 text-slate-500 p-4">
-                  <Video className="w-8 h-8 text-slate-400 mb-2" />
-                  <p className="text-sm font-medium">Invalid or empty YouTube URL provided</p>
+
+                <div className="max-w-4xl mx-auto">
+                  {activeEmbedUrl ? (
+                    <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg bg-slate-900 border border-slate-200">
+                      {activeSpeech && !isPlayingActive && activeYtId ? (
+                        <button
+                          type="button"
+                          onClick={() => setPlayingSpeechId(activeSpeech._id)}
+                          className="relative w-full h-full group/play cursor-pointer block text-left"
+                          aria-label={`Play ${activeTitle}`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={`https://img.youtube.com/vi/${activeYtId}/maxresdefault.jpg`}
+                            onError={(e) => {
+                              const img = e.currentTarget
+                              if (!img.src.endsWith('/hqdefault.jpg')) {
+                                img.src = `https://img.youtube.com/vi/${activeYtId}/hqdefault.jpg`
+                              }
+                            }}
+                            alt={activeTitle}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/30 flex items-center justify-center">
+                            <div className="w-16 h-11 rounded-2xl bg-red-600 group-hover/play:bg-red-500 flex items-center justify-center shadow-xl transition-transform group-hover/play:scale-110">
+                              <svg className="w-7 h-7 text-white fill-current ml-0.5" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z" />
+                              </svg>
+                            </div>
+                          </div>
+                          <div className="absolute top-3 left-3 right-3 text-white text-xs sm:text-sm font-bold drop-shadow line-clamp-1">
+                            {activeTitle}
+                          </div>
+                        </button>
+                      ) : (
+                        <iframe
+                          key={activeEmbedUrl}
+                          src={isPlayingActive ? activeEmbedUrl.replace('autoplay=0', 'autoplay=1') : activeEmbedUrl}
+                          title={activeTitle}
+                          className="absolute top-0 left-0 w-full h-full border-0 rounded-2xl"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                        />
+                      )}
+                    </div>
+                  ) : (
+                    <div className="w-full aspect-video rounded-2xl flex flex-col items-center justify-center bg-slate-100 border border-dashed border-slate-200 text-slate-500 p-4">
+                      <Video className="w-8 h-8 text-slate-400 mb-2" />
+                      <p className="text-sm font-medium">Invalid or empty YouTube URL provided</p>
+                    </div>
+                  )}
+
+                  {activeSpeech && (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 font-semibold mb-1">
+                          <span>{new Date(activeSpeech.date).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span>
+                          {activeSpeech.sessionInfo && (
+                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-navy-800 font-bold">{activeSpeech.sessionInfo}</span>
+                          )}
+                          {activeSpeech.duration && (
+                            <span className="px-2 py-0.5 rounded-full bg-saffron-50 text-saffron-700 font-bold">{activeSpeech.duration}</span>
+                          )}
+                        </div>
+                        <Link
+                          href={`/parliamentary-speeches/${activeSpeech.slug?.current || activeSpeech._id}`}
+                          className="text-sm sm:text-base font-bold text-navy-900 hover:text-saffron-600 transition-colors"
+                        >
+                          {activeTitle}
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+
+                  {speeches.length > 1 && (
+                    <div ref={speechStripRef} className="mt-4 flex gap-2 overflow-x-auto pb-1">
+                      {speeches.map((sp, idx) => {
+                        const isActive = idx === (speechIndex % speeches.length)
+                        return (
+                          <button
+                            key={sp._id}
+                            type="button"
+                            onClick={() => { setPlayingSpeechId(null); setSpeechIndex(idx) }}
+                            className={`shrink-0 text-left px-3 py-2 rounded-xl border text-xs transition-all cursor-pointer max-w-[220px] ${
+                              isActive
+                                ? 'bg-saffron-50 border-saffron-400 text-navy-900 font-bold shadow-sm'
+                                : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-saffron-300'
+                            }`}
+                          >
+                            <span className="block text-[10px] text-saffron-700 font-bold mb-0.5">
+                              {new Date(sp.date).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </span>
+                            <span className="line-clamp-1">{tContent(sp.title)}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
-              )}
-            </motion.div>
-          )}
+              </motion.div>
+            )
+          })()}
 
           {/* 3. Parliamentary Updates Card */}
           <motion.div

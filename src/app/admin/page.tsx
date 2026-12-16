@@ -356,41 +356,7 @@ export default function MasterAdminPortal() {
             )}
           </div>
 
-          {/* 5. OneSignal Info Panel */}
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
-            <h3 className="text-sm font-black text-navy-900 uppercase tracking-wide border-b border-slate-100 pb-3 mb-4 flex items-center gap-2">
-              <Map className="w-4.5 h-4.5 text-saffron-600" />
-              OneSignal Notifications
-            </h3>
-            <div className="space-y-4">
-              <div className="p-3.5 bg-blue-50 border border-blue-100 rounded-2xl">
-                <span className="block text-[10px] font-bold text-blue-700 uppercase tracking-wider">Service Status</span>
-                <p className="text-xs text-blue-900 mt-1 font-medium leading-relaxed">
-                  OneSignal SDK is successfully registered sitewide on the root layout.
-                </p>
-              </div>
-              <div className="space-y-2 text-xs">
-                <div className="flex justify-between py-1.5 border-b border-slate-100">
-                  <span className="text-slate-500">Service Worker</span>
-                  <span className="font-semibold text-emerald-600">Active</span>
-                </div>
-                <div className="flex justify-between py-1.5 border-b border-slate-100">
-                  <span className="text-slate-500">SDK Version</span>
-                  <span className="font-semibold text-slate-700">v16.page</span>
-                </div>
-              </div>
-              <a 
-                href="https://dashboard.onesignal.com/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all"
-              >
-                Go to OneSignal Dashboard
-              </a>
-            </div>
-          </div>
-
-          {/* 6. Recent Platform Events Stream */}
+          {/* 5. Recent Platform Events Stream */}
           <div className="md:col-span-2 bg-white border border-slate-200 rounded-3xl p-6 shadow-sm hover:shadow-md transition-all duration-300">
             <h3 className="text-sm font-black text-navy-900 uppercase tracking-wide border-b border-slate-100 pb-3 mb-4">
               Live Office Event Stream

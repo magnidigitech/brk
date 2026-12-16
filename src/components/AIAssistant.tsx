@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { usePathname } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   MessageSquare, 
@@ -43,6 +44,7 @@ interface ChatMessage {
 }
 
 export default function AIAssistant({ siteSettings }: AIAssistantProps) {
+  const pathname = usePathname()
   const { language, t } = useLanguage()
   
   // States
@@ -78,28 +80,23 @@ export default function AIAssistant({ siteSettings }: AIAssistantProps) {
     copied: { en: 'Copied!', te: 'కాపీ చేయబడింది!' }
   }
 
-  // Fetch latest news on mount from Sanity client-side
+  // Fetch latest news on mount via server API route
   useEffect(() => {
+    const controller = new AbortController()
     const fetchLatestNews = async () => {
       try {
-        const { client } = await import('@/sanity/lib/client')
-        const items = await client.fetch(
-          `*[_type in ["pressRelease", "parliamentaryUpdate"]] | order(publishedAt desc, date desc)[0...3] {
-            _id,
-            _type,
-            title,
-            publishedAt,
-            date,
-            excerpt,
-            summary
-          }`
-        )
-        setLatestNews(items || [])
-      } catch (err) {
-        console.error('Failed to fetch latest news for chatbot:', err)
+        const res = await fetch('/api/latest-news', { signal: controller.signal })
+        if (!res.ok) return
+        const data = await res.json()
+        setLatestNews(data.items || [])
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.error('Failed to fetch latest news for chatbot:', err)
+        }
       }
     }
     fetchLatestNews()
+    return () => controller.abort()
   }, [])
 
   // Hydrate messages & open state from localStorage on mount (Client-side only)
@@ -380,6 +377,8 @@ export default function AIAssistant({ siteSettings }: AIAssistantProps) {
     }, 800)
   }
 
+  if (pathname?.startsWith('/videos')) return null
+
   return (
     <>
       {/* Floating Action Button */}
@@ -516,7 +515,7 @@ export default function AIAssistant({ siteSettings }: AIAssistantProps) {
                                 </p>
                                 <div className="space-y-1 font-bold text-slate-600">
                                   <div className="flex flex-col space-y-1">
-                                    {parsePhoneNumbers(siteSettings?.stateOffice?.phone || '+91 99081 22239 / 40').map((phone, idx) => (
+                                    {parsePhoneNumbers(siteSettings?.stateOffice?.phone || '+91 99081 22239 / 38').map((phone, idx) => (
                                       <a key={idx} href={phone.href} className="flex items-center hover:text-navy-900">
                                         <Phone className="w-3.5 h-3.5 mr-1 text-slate-400" /> {phone.display}
                                       </a>
@@ -527,7 +526,7 @@ export default function AIAssistant({ siteSettings }: AIAssistantProps) {
                                   </a>
                                 </div>
                                 <button
-                                  onClick={() => handleCopy(`${siteSettings?.stateOffice?.address || 'Navabharath Nagar 4/3 Line, Guntur - 522006'} Phone: ${siteSettings?.stateOffice?.phone || '+91 99081 22239 / 40'}`, 'state-office')}
+                                  onClick={() => handleCopy(`${siteSettings?.stateOffice?.address || 'Navabharath Nagar 4/3 Line, Guntur - 522006'} Phone: ${siteSettings?.stateOffice?.phone || '+91 99081 22239 / 38'}`, 'state-office')}
                                   className="absolute top-2 right-2 text-slate-400 hover:text-navy-900"
                                 >
                                   {copiedIndex === 'state-office' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -542,9 +541,11 @@ export default function AIAssistant({ siteSettings }: AIAssistantProps) {
                                   {siteSettings?.delhiOffice?.address || '12, Rajya Sabha Members Residences, New Delhi - 110001'}
                                 </p>
                                 <div className="space-y-1 font-bold text-slate-600">
-                                  <a href={`tel:${siteSettings?.delhiOffice?.phone || '+911123700000'}`} className="flex items-center hover:text-navy-900">
-                                    <Phone className="w-3 h-3 mr-1 text-slate-400" /> {siteSettings?.delhiOffice?.phone || 'Delhi Office'}
-                                  </a>
+                                  {siteSettings?.delhiOffice?.phone && (
+                                    <a href={`tel:${siteSettings.delhiOffice.phone}`} className="flex items-center hover:text-navy-900">
+                                      <Phone className="w-3 h-3 mr-1 text-slate-400" /> {siteSettings.delhiOffice.phone}
+                                    </a>
+                                  )}
                                   <a href={`mailto:${siteSettings?.delhiOffice?.email || 'delhi.office@bhashyamramakrishna.in'}`} className="flex items-center hover:text-navy-900 truncate">
                                     <Mail className="w-3 h-3 mr-1 text-slate-400" /> {siteSettings?.delhiOffice?.email || 'delhi.office@bhashyamramakrishna.in'}
                                   </a>

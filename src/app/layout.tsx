@@ -172,27 +172,6 @@ export default async function RootLayout({
           <AccessibilityPanel />
           {children}
         </LanguageProvider>
-
-        {/* OneSignal Push Notifications */}
-        <Script
-          src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"
-          strategy="afterInteractive"
-        />
-        <Script id="onesignal-init" strategy="afterInteractive">
-          {`
-            window.OneSignalDeferred = window.OneSignalDeferred || [];
-            OneSignalDeferred.push(async function(OneSignal) {
-              await OneSignal.init({
-                appId: "5dc88ca6-55a7-4377-9f2b-7dfd0c2a6a48",
-                safari_web_id: "web.onesignal.auto.34cabfa2-ddd9-46d0-b8b2-6fad793020e0",
-                notifyButton: {
-                  enable: false,
-                },
-                serviceWorkerPath: "OneSignalSDKWorker.js"
-              });
-            });
-          `}
-        </Script>
       </body>
     </html>
   );

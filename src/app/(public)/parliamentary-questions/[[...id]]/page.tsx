@@ -11,27 +11,83 @@ interface PageProps {
   params: Promise<{ id?: string[] }>
 }
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params
+  const slugOrId = id?.[0]
   const cookieStore = await cookies()
   const lang = cookieStore.get('user-language')?.value === 'te' ? 'te' : 'en'
 
+  if (slugOrId) {
+    try {
+      const q = await sanityFetch<any>({
+        query: `*[_type == "parliamentaryQuestion" && (slug.current == $id || _id == $id)][0] {
+          title, summary, officialAnswer, ministry, sessionInfo, questionNumber, date
+        }`,
+        params: { id: slugOrId }
+      })
+      if (q) {
+        const qTitle = typeof q.title === 'object' ? (q.title?.[lang] || q.title?.en || q.title?.te) : q.title
+        const qSummary = typeof q.summary === 'object' ? (q.summary?.[lang] || q.summary?.en || q.summary?.te) : q.summary
+        const qAnswer = typeof q.officialAnswer === 'object' ? (q.officialAnswer?.[lang] || q.officialAnswer?.en || q.officialAnswer?.te) : q.officialAnswer
+        const rawDesc = `${q.ministry ? q.ministry + ' — ' : ''}${qAnswer || qSummary || ''}`.trim()
+        const description = rawDesc.length > 160 ? rawDesc.slice(0, 157).trimEnd() + '...' : rawDesc
+        const fullTitle = `${qTitle} | Bhashyam Rama Krishna — Rajya Sabha Parliament Question`
+        const canonical = `https://bhashyamramakrishna.in/parliamentary-questions/${slugOrId}`
+
+        return {
+          title: fullTitle,
+          description,
+          keywords: [
+            'questions asked in parliament',
+            'questions asked by Bhashyam Rama Krishna',
+            'Andhra Pradesh Rajya Sabha questions',
+            'AP govt parliament questions',
+            q.ministry || 'Rajya Sabha MP Andhra Pradesh',
+            q.sessionInfo || 'Parliament of India',
+            q.questionNumber || 'TDP Rajya Sabha MP',
+          ],
+          alternates: { canonical },
+          openGraph: {
+            title: fullTitle,
+            description,
+            url: canonical,
+            locale: lang === 'te' ? 'te_IN' : 'en_IN',
+            images: [{ url: 'https://bhashyamramakrishna.in/profile.jpg', width: 1200, height: 630 }],
+          },
+          twitter: {
+            card: 'summary_large_image',
+            title: fullTitle,
+            description,
+            images: ['https://bhashyamramakrishna.in/profile.jpg'],
+            creator: '@bhashyambrk',
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Error generating question metadata:', e)
+    }
+  }
+
   const title = lang === 'te'
-    ? 'పార్లమెంటరీ ప్రశ్నలు | శ్రీ భాష్యం రామకృష్ణ'
-    : 'Parliamentary Questions | Shri Bhashyam Rama Krishna'
+    ? 'పార్లమెంటరీ ప్రశ్నలు | శ్రీ భాష్యం రామకృష్ణ — రాజ్యసభ ఎంపీ'
+    : 'Parliamentary Questions Asked by Bhashyam Rama Krishna | Rajya Sabha MP, Andhra Pradesh'
   const description = lang === 'te'
-    ? 'రాజ్యసభలో శ్రీ భాష్యం రామకృష్ణ గారు అడిగిన నక్షత్ర మరియు అనక్షత్ర ప్రశ్నలు, అధికారిక సమాధానాలతో సహా.'
-    : 'Starred and unstarred questions raised by Shri Bhashyam Rama Krishna in the Rajya Sabha with official government responses.'
+    ? 'రాజ్యసభలో ఆంధ్రప్రదేశ్ అభివృద్ధి కోసం శ్రీ భాష్యం రామకృష్ణ గారు అడిగిన ప్రశ్నలు మరియు అధికారిక ప్రభుత్వ సమాధానాలు.'
+    : 'Explore starred and unstarred questions asked in Parliament (Rajya Sabha) by Shri Bhashyam Rama Krishna for Andhra Pradesh development, with official ministry replies.'
 
   return {
     title,
     description,
     keywords: [
+      'questions asked in parliament',
+      'questions asked by Bhashyam Rama Krishna',
+      'Andhra Pradesh parliament questions',
+      'AP govt questions in Rajya Sabha',
       'Rajya Sabha MP Andhra Pradesh',
       'Andhra Pradesh Rajya Sabha members',
       'TDP Rajya Sabha MP',
       'Andhra Pradesh Parliament news',
       'Rajya Sabha news Andhra Pradesh',
-      'Andhra Pradesh development programmes',
       'Guntur development news',
       'Bhashyam Rama Krishna questions'
     ],
@@ -54,6 +110,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ParliamentaryQuestionsPage({ params }: PageProps) {
+  const { id } = await params
+  const activeId = id?.[0] || null
   let questions: any[] = []
 
   try {
@@ -102,6 +160,7 @@ export default async function ParliamentaryQuestionsPage({ params }: PageProps) 
       <JsonLd schema={[breadcrumbSchema, ...(faqSchema ? [faqSchema] : [])]} />
       <ParliamentaryUpdatesClient
         questions={questions}
+        activeId={activeId}
         initialTab="questions"
       />
     </>

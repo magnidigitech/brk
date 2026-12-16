@@ -33,12 +33,12 @@ export default async function ContactPage() {
   let settings = {
     delhiOffice: {
       address: '18, Meena Bagh, MP Flats, Moulana Azad Road, New Delhi - 110011',
-      phone: '+91 99667 74446',
+      phone: '',
       email: 'bhashyam.rk@mprs.sansad.in'
     },
     stateOffice: {
       address: 'Navabharath Nagar 4/3 Line, Guntur - 522006',
-      phone: '+91 99081 22239 / 40',
+      phone: '+91 99081 22239 / 38',
       email: 'ramakrishna.bhashyammp@gmail.com'
     }
   }
@@ -54,7 +54,7 @@ export default async function ContactPage() {
       settings = {
         delhiOffice: {
           address: data.delhiOffice?.address || settings.delhiOffice.address,
-          phone: data.delhiOffice?.phone || settings.delhiOffice.phone,
+          phone: data.delhiOffice?.phone ?? settings.delhiOffice.phone,
           email: data.delhiOffice?.email || settings.delhiOffice.email,
         },
         stateOffice: {

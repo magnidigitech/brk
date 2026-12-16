@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { Menu, X, LifeBuoy, Globe, Bell, Search, Accessibility, Calendar, Mic2, HelpCircle, FileText } from 'lucide-react'
+import { Menu, X, LifeBuoy, Globe, Search, Accessibility, Calendar, Mic2, HelpCircle, FileText } from 'lucide-react'
 import { useLanguage } from '@/components/LanguageContext'
 import { Language } from '@/lib/translations'
 import { useRouter, usePathname } from 'next/navigation'
@@ -101,39 +101,6 @@ export default function Navbar({ siteSettings }: NavbarProps) {
       console.warn('Failed to write to localStorage', e)
     }
   }
-
-  const [showNotificationPrompt, setShowNotificationPrompt] = useState(false)
-  const [permissionState, setPermissionState] = useState<string>('default')
-
-  // OneSignal notifications check and subscription listener
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    const OneSignalDeferred = (window as any).OneSignalDeferred || []
-
-    OneSignalDeferred.push(async function (OneSignal: any) {
-      if (OneSignal && OneSignal.Notifications) {
-        const permission = OneSignal.Notifications.permission
-        setPermissionState(permission)
-
-        // Only prompt on public pages, not on admin pages, and only if permission is default (neither granted nor denied)
-        if (!pathname.startsWith('/admin') && permission !== 'granted' && permission !== 'denied') {
-          const lastShown = getSafeLocalStorage('onesignal-prompt-last-shown')
-          const hasBeen24Hours = lastShown
-            ? Date.now() - parseInt(lastShown, 10) > 24 * 60 * 60 * 1000
-            : true
-
-          if (hasBeen24Hours) {
-            setTimeout(() => {
-              setShowNotificationPrompt(true)
-              // Update last shown timestamp when showing it
-              setSafeLocalStorage('onesignal-prompt-last-shown', Date.now().toString())
-            }, 4000)
-          }
-        }
-      }
-    })
-  }, [pathname])
 
   // Real-time Sanity Sync subscription listener
   useEffect(() => {
@@ -280,7 +247,7 @@ export default function Navbar({ siteSettings }: NavbarProps) {
   const getActiveIndex = (path: string) => {
     if (path === '/') return 0
     if (path.startsWith('/daily-updates')) return 1
-    if (path.startsWith('/grievance')) return 2
+    if (path.startsWith('/videos')) return 2
     if (path.startsWith('/press-releases')) return 3
     if (path.startsWith('/parliamentary-updates') || path.startsWith('/parliamentary-speeches') || path.startsWith('/parliamentary-questions')) return 4
     return 0
@@ -465,6 +432,12 @@ export default function Navbar({ siteSettings }: NavbarProps) {
                     {t('nav.dailyUpdates')}
                   </Link>
                   <Link
+                    href="/videos"
+                    className="block px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-saffron-600 transition-colors"
+                  >
+                    Videos &amp; Reels
+                  </Link>
+                  <Link
                     href="/press-releases"
                     className="block px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-saffron-600 transition-colors"
                   >
@@ -590,6 +563,13 @@ export default function Navbar({ siteSettings }: NavbarProps) {
                 className="block px-3 py-2.5 rounded-xl text-base font-bold text-slate-600 hover:bg-slate-50"
               >
                 {t('nav.dailyUpdates')}
+              </Link>
+              <Link
+                href="/videos"
+                onClick={() => setIsOpen(false)}
+                className="block px-3 py-2.5 rounded-xl text-base font-bold text-slate-600 hover:bg-slate-50"
+              >
+                Videos &amp; Reels
               </Link>
               <Link
                 href="/press-releases"
@@ -756,11 +736,14 @@ export default function Navbar({ siteSettings }: NavbarProps) {
               )
             },
             {
-              id: 'grievance',
-              path: '/grievance',
-              label: getBottomNavLabel('grievance'),
+              id: 'videos',
+              path: '/videos',
+              label: language === 'te' ? 'వీడియోలు' : 'Videos',
               icon: (isActive: boolean) => (
-                <LifeBuoy className={`w-5.5 h-5.5 mb-1 transition-colors ${isActive ? 'text-navy-900' : 'text-slate-500'} ${isActive ? 'animate-pulse' : ''}`} />
+                <svg className={`w-5.5 h-5.5 mb-1 transition-colors ${isActive ? 'text-navy-900' : 'text-slate-500'}`} fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                  <rect x="3" y="4" width="18" height="16" rx="4" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M10 9l5 3-5 3V9z" fill={isActive ? 'currentColor' : 'none'} />
+                </svg>
               )
             },
             {
@@ -816,55 +799,6 @@ export default function Navbar({ siteSettings }: NavbarProps) {
           })}
         </div>
       </div>
-
-      {/* Custom sitewide notification prompt popup */}
-      {showNotificationPrompt && (
-        <div id="notification-permission-prompt" className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 text-slate-800 w-full max-w-sm pwa-animate-scale relative">
-            <div className="text-center">
-              <div className="w-12 h-12 bg-saffron-50 rounded-full flex items-center justify-center mx-auto mb-4 text-saffron-500 animate-bounce">
-                <Bell className="w-6 h-6 text-saffron-600 fill-saffron-100" />
-              </div>
-              <h3 className="font-extrabold text-navy-900 text-base">Enable Push Notifications?</h3>
-              <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                Get real-time updates on press releases, developmental works, and Rajya Sabha updates directly on your device.
-              </p>
-              <div className="flex gap-3 mt-6">
-                <button
-                  onClick={async () => {
-                    setSafeLocalStorage('onesignal-prompt-last-shown', Date.now().toString())
-                    setShowNotificationPrompt(false)
-                    const OneSignal = (window as any).OneSignal
-                    if (OneSignal) {
-                      try {
-                        const permission = await OneSignal.Notifications.requestPermission()
-                        setPermissionState(permission)
-                        if (permission === 'granted') {
-                          await OneSignal.User.PushSubscription.optIn()
-                        }
-                      } catch (e) {
-                        console.error('Failed to request notification permission', e)
-                      }
-                    }
-                  }}
-                  className="flex-grow py-3 bg-saffron-400 hover:bg-saffron-500 text-navy-950 font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer border border-saffron-500/20"
-                >
-                  Allow
-                </button>
-                <button
-                  onClick={() => {
-                    setSafeLocalStorage('onesignal-prompt-last-shown', Date.now().toString())
-                    setShowNotificationPrompt(false)
-                  }}
-                  className="px-5 py-3 bg-slate-50 hover:bg-slate-100 text-slate-600 font-bold text-xs rounded-xl border border-slate-200 transition-all cursor-pointer"
-                >
-                  Later
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Search Overlay Modal */}
       {searchOpen && (

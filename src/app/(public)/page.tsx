@@ -50,10 +50,11 @@ export default async function Page() {
   let updates: any[] = []
   let news: any[] = []
   let gallery: any[] = []
+  let speeches: any[] = []
   let settings: any = null
 
   try {
-    const [fetchedDaily, fetchedUpdates, fetchedNews, fetchedGallery, fetchedSettings] = await Promise.all([
+    const [fetchedDaily, fetchedUpdates, fetchedNews, fetchedGallery, fetchedSpeeches, fetchedSettings] = await Promise.all([
       sanityFetch<any[]>({
         query: `*[_type == "dailyUpdate"] | order(date desc)[0...10] {
           _id,
@@ -102,6 +103,18 @@ export default async function Page() {
           image
         }`
       }),
+      sanityFetch<any[]>({
+        query: `*[_type == "parliamentarySpeech"] | order(date desc) {
+          _id,
+          slug,
+          title,
+          date,
+          sessionInfo,
+          speechUrl,
+          duration,
+          topic
+        }`
+      }),
       sanityFetch<any>({
         query: `*[_type == "siteSettings"][0] {
           candidateName,
@@ -125,6 +138,7 @@ export default async function Page() {
     updates = fetchedUpdates || []
     news = fetchedNews || []
     gallery = fetchedGallery || []
+    speeches = fetchedSpeeches || []
     settings = fetchedSettings
   } catch (error) {
     console.error('Failed to fetch from Sanity, using fallback content:', error)
@@ -134,6 +148,7 @@ export default async function Page() {
   const displayUpdates = updates || []
   const displayNews = news || []
   const displayGallery = gallery || []
+  const displaySpeeches = speeches || []
   const displaySettings = settings || {}
 
   const personSchema = {
@@ -165,6 +180,7 @@ export default async function Page() {
         updates={displayUpdates}
         news={displayNews}
         gallery={displayGallery}
+        speeches={displaySpeeches}
         settings={displaySettings}
       />
     </>

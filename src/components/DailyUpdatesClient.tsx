@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence, useDragControls } from 'framer-motion'
+import { preserveAccordionScroll } from '@/lib/preserveAccordionScroll'
 import {
   Calendar,
   BookOpen,
@@ -462,7 +463,8 @@ ${siteUrl}
   // Set the default open accordion to the most recent month group
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(sortedGroupKeys[0] || null)
 
-  const toggleGroup = (key: string) => {
+  const toggleGroup = (key: string, el?: HTMLElement | null) => {
+    preserveAccordionScroll(el ?? null)
     setActiveGroupKey(activeGroupKey === key ? null : key)
   }
 
@@ -484,7 +486,7 @@ ${siteUrl}
 
         {/* Accordion List */}
         {sortedGroupKeys.length > 0 ? (
-          <div className="space-y-4">
+          <div className="space-y-4" style={{ overflowAnchor: 'none' }}>
             {sortedGroupKeys.map((key) => {
               const group = groups[key]
               const isOpen = activeGroupKey === key
@@ -495,7 +497,7 @@ ${siteUrl}
                 >
                   {isOpen && <div className="absolute top-0 left-0 right-0 h-1 bg-saffron-500"></div>}
                   <button
-                    onClick={() => toggleGroup(key)}
+                    onClick={(e) => toggleGroup(key, e.currentTarget)}
                     className={`w-full p-4 sm:p-5 text-left flex items-center justify-between focus:outline-none transition-colors ${
                       isOpen ? 'bg-saffron-50/10' : ''
                     }`}

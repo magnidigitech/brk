@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence, useDragControls } from 'framer-motion'
+import { preserveAccordionScroll } from '@/lib/preserveAccordionScroll'
 import {
   Calendar,
   ChevronRight,
@@ -159,6 +160,8 @@ interface Props {
   initialTab?: 'speeches' | 'questions' | 'updates'
 }
 
+const QUESTIONS_PER_PAGE = 10
+
 export default function ParliamentaryUpdatesClient({ updates = [], questions = [], speeches = [], activeId, initialTab = 'updates' }: Props) {
   const { t, tContent, language } = useLanguage()
   const router = useRouter()
@@ -313,6 +316,51 @@ export default function ParliamentaryUpdatesClient({ updates = [], questions = [
     }
   }, [updates, activeId, isClient, dismissedId])
 
+  // ── Direct URL activeId handling for questions & speeches ─────────────────
+  useEffect(() => {
+    if (!activeId) return
+    if (initialTab === 'questions' && questions.length > 0) {
+      const idx = questions.findIndex((q) => q.slug?.current === activeId || q._id === activeId || q._id.startsWith(activeId))
+      if (idx !== -1) {
+        setExpandedQuestionId(questions[idx]._id)
+        setQuestionIndex(Math.floor(idx / QUESTIONS_PER_PAGE))
+      }
+    } else if (initialTab === 'speeches' && speeches.length > 0) {
+      const found = speeches.find((s) => s.slug?.current === activeId || s._id === activeId || s._id.startsWith(activeId))
+      if (found) {
+        setActiveSpeech(found)
+      }
+    }
+  }, [activeId, initialTab, questions, speeches])
+
+  const openSpeech = useCallback((s: SpeechItem) => {
+    setActiveSpeech(s)
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/parliamentary-speeches')) {
+      const slugOrId = s.slug?.current || s._id
+      window.history.pushState({ type: 'activeSpeech' }, '', `/parliamentary-speeches/${slugOrId}`)
+    }
+  }, [])
+
+  const closeSpeech = useCallback(() => {
+    setActiveSpeech(null)
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/parliamentary-speeches/')) {
+      window.history.pushState({}, '', '/parliamentary-speeches')
+    }
+  }, [])
+
+  const handleSetExpandedQuestion = useCallback((id: string | null) => {
+    setExpandedQuestionId(id)
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/parliamentary-questions')) {
+      if (id) {
+        const q = questions.find((item) => item._id === id)
+        const slugOrId = q?.slug?.current || id
+        window.history.replaceState({}, '', `/parliamentary-questions/${slugOrId}`)
+      } else if (window.location.pathname !== '/parliamentary-questions') {
+        window.history.replaceState({}, '', '/parliamentary-questions')
+      }
+    }
+  }, [questions])
+
   // ── Group updates by month ─────────────────────────────────────────────────
   const groups: Record<string, { label: string; year: number; month: number; items: UpdateItem[] }> = {}
   updates.forEach((item) => {
@@ -326,7 +374,10 @@ export default function ParliamentaryUpdatesClient({ updates = [], questions = [
   })
   const sortedGroupKeys = Object.keys(groups).sort((a, b) => b.localeCompare(a))
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(sortedGroupKeys[0] || null)
-  const toggleGroup = (key: string) => setActiveGroupKey(activeGroupKey === key ? null : key)
+  const toggleGroup = (key: string, el?: HTMLElement | null) => {
+    preserveAccordionScroll(el ?? null)
+    setActiveGroupKey(activeGroupKey === key ? null : key)
+  }
 
   // ─── TAB BAR ────────────────────────────────────────────────────────────────
   const tabs = [
@@ -390,7 +441,7 @@ export default function ParliamentaryUpdatesClient({ updates = [], questions = [
                 speeches={speeches}
                 tContent={tContent}
                 language={language}
-                onPlay={(s) => setActiveSpeech(s)}
+                onPlay={openSpeech}
               />
             </motion.div>
           )}
@@ -408,7 +459,7 @@ export default function ParliamentaryUpdatesClient({ updates = [], questions = [
                 tContent={tContent}
                 language={language}
                 expandedId={expandedQuestionId}
-                setExpandedId={setExpandedQuestionId}
+                setExpandedId={handleSetExpandedQuestion}
                 questionIndex={questionIndex}
                 setQuestionIndex={setQuestionIndex}
               />
@@ -463,7 +514,7 @@ export default function ParliamentaryUpdatesClient({ updates = [], questions = [
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setActiveSpeech(null)}
+            onClick={closeSpeech}
             className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/70 backdrop-blur-sm"
           >
             <motion.div
@@ -482,7 +533,7 @@ export default function ParliamentaryUpdatesClient({ updates = [], questions = [
                   <Mic2 className="w-5 h-5 text-saffron-600" />
                   <span className="text-xs font-bold text-saffron-600 uppercase tracking-widest">Parliamentary Speech</span>
                 </div>
-                <button onClick={() => setActiveSpeech(null)} className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition-colors cursor-pointer" aria-label="Close">
+                <button onClick={closeSpeech} className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition-colors cursor-pointer" aria-label="Close">
                   <X className="w-4 h-4 text-slate-600" />
                 </button>
               </div>
@@ -507,12 +558,12 @@ export default function ParliamentaryUpdatesClient({ updates = [], questions = [
                 {activeSpeech.topic && (
                   <p className="text-xs font-bold text-saffron-600 uppercase tracking-wider mb-4">Topic: {activeSpeech.topic}</p>
                 )}
-                <p className="text-slate-600 text-sm leading-relaxed mb-5">{cleanExcerpt(tContent(activeSpeech.summary))}</p>
                 {activeSpeech.speechUrl && (
-                  <div className="border-t border-slate-100 pt-4">
+                  <div className="mb-5">
                     <NativeMediaPlayer url={activeSpeech.speechUrl} title={tContent(activeSpeech.title)} />
                   </div>
                 )}
+                <p className="text-slate-600 text-sm leading-relaxed border-t border-slate-100 pt-4 mb-5">{cleanExcerpt(tContent(activeSpeech.summary))}</p>
                 {activeSpeech.documentUrl && (
                   <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
                     <button
@@ -861,7 +912,15 @@ function SpeechesTab({ speeches, tContent, language, onPlay }: {
                 )}
               </div>
 
-              <h3 className="text-sm font-bold text-navy-900 group-hover:text-saffron-700 transition-colors leading-snug mb-2 line-clamp-2">{title}</h3>
+              <h3 className="text-sm font-bold text-navy-900 group-hover:text-saffron-700 transition-colors leading-snug mb-2 line-clamp-2">
+                <a
+                  href={`/parliamentary-speeches/${speech.slug?.current || speech._id}`}
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); onPlay(speech) }}
+                  className="hover:underline"
+                >
+                  {title}
+                </a>
+              </h3>
 
               {speech.topic && (
                 <p className="text-[11px] font-bold text-saffron-600 uppercase tracking-wide mb-2">{speech.topic}</p>
@@ -895,7 +954,6 @@ function QuestionsTab({ questions, tContent, language, expandedId, setExpandedId
   setQuestionIndex: (i: number) => void
 }) {
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null)
-  const QUESTIONS_PER_PAGE = 10
   const totalPages = Math.ceil(questions.length / QUESTIONS_PER_PAGE)
   const paged = questions.slice(questionIndex * QUESTIONS_PER_PAGE, (questionIndex + 1) * QUESTIONS_PER_PAGE)
 
@@ -1044,21 +1102,29 @@ function QuestionsTab({ questions, tContent, language, expandedId, setExpandedId
                         </div>
                       )}
 
-                      {/* Document */}
-                      {q.documentUrl && (
-                        <div className="mt-4 flex flex-wrap gap-3">
-                          <button
-                            type="button"
-                            onClick={() => setPreviewPdfUrl(q.documentUrl || null)}
-                            className="inline-flex items-center px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold shadow-sm cursor-pointer hover:bg-navy-800 transition-colors"
-                          >
-                            <Eye className="w-3.5 h-3.5 mr-2 text-saffron-400" /> View Document
-                          </button>
-                          <a href={q.documentUrl} download className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-bold border border-slate-200 transition-colors">
-                            <Download className="w-3.5 h-3.5 mr-2" /> Download PDF
-                          </a>
-                        </div>
-                      )}
+                      {/* Document & Direct Link */}
+                      <div className="mt-4 flex flex-wrap gap-3">
+                        {q.documentUrl && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewPdfUrl(q.documentUrl || null)}
+                              className="inline-flex items-center px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold shadow-sm cursor-pointer hover:bg-navy-800 transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5 mr-2 text-saffron-400" /> View Document
+                            </button>
+                            <a href={q.documentUrl} download className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-bold border border-slate-200 transition-colors">
+                              <Download className="w-3.5 h-3.5 mr-2" /> Download PDF
+                            </a>
+                          </>
+                        )}
+                        <a
+                          href={`/parliamentary-questions/${q.slug?.current || q._id}`}
+                          className="inline-flex items-center px-3.5 py-2 rounded-xl bg-saffron-50 hover:bg-saffron-100 text-saffron-800 text-xs font-bold border border-saffron-200 transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 mr-1.5" /> Direct Link
+                        </a>
+                      </div>
                     </div>
                   </motion.div>
                 )}
@@ -1107,7 +1173,7 @@ function UpdatesTab({ updates, tContent, groups, sortedGroupKeys, activeGroupKey
   groups: Record<string, { label: string; year: number; month: number; items: UpdateItem[] }>
   sortedGroupKeys: string[]
   activeGroupKey: string | null
-  toggleGroup: (key: string) => void
+  toggleGroup: (key: string, el?: HTMLElement | null) => void
   onOpen: (item: UpdateItem) => void
 }) {
   if (sortedGroupKeys.length === 0) {
@@ -1120,7 +1186,7 @@ function UpdatesTab({ updates, tContent, groups, sortedGroupKeys, activeGroupKey
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" style={{ overflowAnchor: 'none' }}>
       {sortedGroupKeys.map((key) => {
         const group = groups[key]
         const isOpen = activeGroupKey === key
@@ -1131,7 +1197,7 @@ function UpdatesTab({ updates, tContent, groups, sortedGroupKeys, activeGroupKey
           >
             {isOpen && <div className="absolute top-0 left-0 right-0 h-1 bg-saffron-500" />}
             <button
-              onClick={() => toggleGroup(key)}
+              onClick={(e) => toggleGroup(key, e.currentTarget)}
               className={`w-full p-4 sm:p-5 text-left flex items-center justify-between focus:outline-none transition-colors ${isOpen ? 'bg-saffron-50/20' : ''}`}
             >
               <div className="flex items-center space-x-3">

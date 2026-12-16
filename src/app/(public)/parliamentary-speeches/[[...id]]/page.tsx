@@ -11,16 +11,65 @@ interface PageProps {
   params: Promise<{ id?: string[] }>
 }
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params
+  const slugOrId = id?.[0]
   const cookieStore = await cookies()
   const lang = cookieStore.get('user-language')?.value === 'te' ? 'te' : 'en'
 
+  if (slugOrId) {
+    try {
+      const s = await sanityFetch<any>({
+        query: `*[_type == "parliamentarySpeech" && (slug.current == $id || _id == $id)][0] {
+          title, summary, topic, sessionInfo
+        }`,
+        params: { id: slugOrId }
+      })
+      if (s) {
+        const sTitle = typeof s.title === 'object' ? (s.title?.[lang] || s.title?.en || s.title?.te) : s.title
+        const sSummary = typeof s.summary === 'object' ? (s.summary?.[lang] || s.summary?.en || s.summary?.te) : s.summary
+        const description = sSummary && sSummary.length > 160 ? sSummary.slice(0, 157).trimEnd() + '...' : (sSummary || '')
+        const fullTitle = `${sTitle} | Bhashyam Rama Krishna — Rajya Sabha Speech`
+        const canonical = `https://bhashyamramakrishna.in/parliamentary-speeches/${slugOrId}`
+
+        return {
+          title: fullTitle,
+          description,
+          keywords: [
+            'Rajya Sabha speech Andhra Pradesh',
+            'Bhashyam Rama Krishna speech',
+            'TDP Parliament speech',
+            s.topic || 'Parliament of India',
+            s.sessionInfo || 'Rajya Sabha MP Andhra Pradesh',
+          ],
+          alternates: { canonical },
+          openGraph: {
+            title: fullTitle,
+            description,
+            url: canonical,
+            locale: lang === 'te' ? 'te_IN' : 'en_IN',
+            images: [{ url: 'https://bhashyamramakrishna.in/profile.jpg', width: 1200, height: 630 }],
+          },
+          twitter: {
+            card: 'summary_large_image',
+            title: fullTitle,
+            description,
+            images: ['https://bhashyamramakrishna.in/profile.jpg'],
+            creator: '@bhashyambrk',
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Error generating speech metadata:', e)
+    }
+  }
+
   const title = lang === 'te'
     ? 'పార్లమెంటరీ ప్రసంగాలు | శ్రీ భాష్యం రామకృష్ణ'
-    : 'Parliamentary Speeches | Shri Bhashyam Rama Krishna'
+    : 'Parliamentary Speeches by Bhashyam Rama Krishna | Rajya Sabha MP'
   const description = lang === 'te'
     ? 'రాజ్యసభలో శ్రీ భాష్యం రామకృష్ణ గారి అధికారిక ప్రసంగ వీడియోలు చూడండి. యూట్యూబ్‌లో అందుబాటులో ఉన్న ప్రసంగాలు.'
-    : 'Watch official speech videos of Shri Bhashyam Rama Krishna in the Rajya Sabha, Parliament of India. All speeches available on YouTube.'
+    : 'Watch official Rajya Sabha speech videos of Shri Bhashyam Rama Krishna, TDP MP from Andhra Pradesh, addressing key national and state issues in the Parliament of India.'
 
   return {
     title,
@@ -63,6 +112,8 @@ function getYouTubeId(url: string): string | null {
 }
 
 export default async function ParliamentarySpeechesPage({ params }: PageProps) {
+  const { id } = await params
+  const activeId = id?.[0] || null
   let speeches: any[] = []
 
   try {
@@ -117,6 +168,7 @@ export default async function ParliamentarySpeechesPage({ params }: PageProps) {
       <JsonLd schema={[breadcrumbSchema, ...videoSchemas]} />
       <ParliamentaryUpdatesClient
         speeches={speeches}
+        activeId={activeId}
         initialTab="speeches"
       />
     </>

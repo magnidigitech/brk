@@ -8,6 +8,7 @@ import { aboutPage } from './aboutPage'
 import { stateSector } from './stateSector'
 import { developmentProject } from './developmentProject'
 import { dailyUpdate } from './dailyUpdate'
+import { videoPost } from './videoPost'
 
 export const schemaTypes = [
   pressRelease,
@@ -20,6 +21,7 @@ export const schemaTypes = [
   stateSector,
   developmentProject,
   dailyUpdate,
+  videoPost,
 ]
 
 

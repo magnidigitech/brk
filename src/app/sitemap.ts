@@ -1,5 +1,7 @@
 import { MetadataRoute } from 'next'
-import { sanityFetch } from '@/sanity/lib/sanityFetch'
+import { client } from '@/sanity/lib/client'
+
+export const revalidate = 0
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://bhashyamramakrishna.in'
@@ -13,8 +15,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/parliamentary-questions',
     '/parliamentary-speeches',
     '/daily-updates',
+    '/videos',
     '/press-releases',
     '/state-focus',
+    '/socials',
     '/contact',
     '/privacy',
     '/terms',
@@ -30,9 +34,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     // Fetch dynamic press releases
-    const pressReleases = await sanityFetch<any[]>({
-      query: `*[_type == "pressRelease" && defined(slug.current)] { "slug": slug.current, _updatedAt }`
-    })
+    const pressReleases = await client.fetch<any[]>(
+      `*[_type == "pressRelease" && defined(slug.current)] { "slug": slug.current, _updatedAt }`
+    )
     pressReleases?.forEach((item) => {
       if (item.slug) {
         sitemapEntries.push({
@@ -45,9 +49,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
 
     // Fetch dynamic daily updates
-    const dailyUpdates = await sanityFetch<any[]>({
-      query: `*[_type == "dailyUpdate" && defined(slug.current)] { "slug": slug.current, _updatedAt }`
-    })
+    const dailyUpdates = await client.fetch<any[]>(
+      `*[_type == "dailyUpdate" && defined(slug.current)] { "slug": slug.current, _updatedAt }`
+    )
     dailyUpdates?.forEach((item) => {
       if (item.slug) {
         sitemapEntries.push({
@@ -60,9 +64,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
 
     // Fetch dynamic parliamentary updates
-    const parliamentaryUpdates = await sanityFetch<any[]>({
-      query: `*[_type == "parliamentaryUpdate" && defined(slug.current)] { "slug": slug.current, _updatedAt }`
-    })
+    const parliamentaryUpdates = await client.fetch<any[]>(
+      `*[_type == "parliamentaryUpdate" && defined(slug.current)] { "slug": slug.current, _updatedAt }`
+    )
     parliamentaryUpdates?.forEach((item) => {
       if (item.slug) {
         sitemapEntries.push({
@@ -75,9 +79,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
 
     // Fetch dynamic parliamentary questions
-    const parliamentaryQuestions = await sanityFetch<any[]>({
-      query: `*[_type == "parliamentaryQuestion" && defined(slug.current)] { "slug": slug.current, _updatedAt }`
-    })
+    const parliamentaryQuestions = await client.fetch<any[]>(
+      `*[_type == "parliamentaryQuestion" && defined(slug.current)] { "slug": slug.current, _updatedAt }`
+    )
     parliamentaryQuestions?.forEach((item) => {
       if (item.slug) {
         sitemapEntries.push({
@@ -90,13 +94,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
 
     // Fetch dynamic parliamentary speeches
-    const parliamentarySpeeches = await sanityFetch<any[]>({
-      query: `*[_type == "parliamentarySpeech" && defined(slug.current)] { "slug": slug.current, _updatedAt }`
-    })
+    const parliamentarySpeeches = await client.fetch<any[]>(
+      `*[_type == "parliamentarySpeech" && defined(slug.current)] { "slug": slug.current, _updatedAt }`
+    )
     parliamentarySpeeches?.forEach((item) => {
       if (item.slug) {
         sitemapEntries.push({
           url: `${baseUrl}/parliamentary-speeches/${item.slug}`,
+          lastModified: item._updatedAt ? new Date(item._updatedAt) : new Date(),
+          changeFrequency: 'daily',
+          priority: 0.8,
+        })
+      }
+    })
+
+    // Fetch dynamic videos / reels
+    const videoPosts = await client.fetch<any[]>(
+      `*[_type == "videoPost" && defined(slug.current)] { "slug": slug.current, _updatedAt }`
+    )
+    videoPosts?.forEach((item) => {
+      if (item.slug) {
+        sitemapEntries.push({
+          url: `${baseUrl}/videos/${item.slug}`,
           lastModified: item._updatedAt ? new Date(item._updatedAt) : new Date(),
           changeFrequency: 'daily',
           priority: 0.8,
