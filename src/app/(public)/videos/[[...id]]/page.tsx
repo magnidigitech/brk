@@ -99,13 +99,12 @@ export default async function VideosPage({ params }: PageProps) {
           title,
           date,
           summary,
-          body,
           posterImage,
           "videoUrl": coalesce(videoFile.asset->url, videoUrl)
         }`,
       })) || []
   } catch (error) {
-    console.error('Failed to fetch videos:', error)
+    console.warn('Failed to fetch videos:', error instanceof Error ? error.message : error)
   }
 
   const cookieStore = await cookies()

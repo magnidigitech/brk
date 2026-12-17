@@ -6,5 +6,5 @@ export const client = createClient({
   dataset,
   apiVersion,
   useCdn: false, // Always fetch live data, no CDN caching
-  timeout: 10000,
+  timeout: 25000,
 })

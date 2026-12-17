@@ -81,6 +81,7 @@ export default async function RootLayout({
   return (
     <html
       lang={initialLang}
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
@@ -163,7 +164,10 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-slate-50 pb-20 lg:pb-0 font-sans">
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col bg-slate-50 pb-20 lg:pb-0 font-sans"
+      >
         <PullToRefresh />
         <PWARegistration />
         <LanguageProvider initialLanguage={initialLang}>

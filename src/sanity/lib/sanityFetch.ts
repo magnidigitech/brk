@@ -77,7 +77,7 @@ export async function sanityFetch<
   tags?: string[]
 }): Promise<Response> {
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 10000) // Abort connection attempt after 10 seconds
+  const timeoutId = setTimeout(() => controller.abort(), 25000) // Abort connection attempt after 25 seconds
 
   try {
     const result = await client.fetch(query, params, {
